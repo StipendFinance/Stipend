@@ -4,6 +4,7 @@ import { api, fmt, type Model, type Stats } from '../api'
 import { useReveal, Words } from '../motion'
 import { CountUp, Pop, useParallax } from '../art'
 import { GITHUB_URL, GitHubIcon, XIcon, X_HANDLE, X_URL } from '../social'
+import { useDrops } from '../drops'
 
 const APR = 0.02
 
@@ -50,6 +51,21 @@ function Calculator({ s, models }: { s: Stats | null; models: Model[] }) {
   )
 }
 
+function CaStrip() {
+  const d = useDrops()
+  const [done, setDone] = useState(false)
+  if (!d.live(0)) return null
+  const ca = d.token?.address
+  return (
+    <div className="ca-strip">
+      <span className="ca-k">CA</span>
+      <code>{ca ? fmt.short(ca) : '(CA)'}</code>
+      {ca && <button onClick={() => { navigator.clipboard?.writeText(ca); setDone(true); setTimeout(() => setDone(false), 1400) }}>{done ? 'Copied' : 'Copy'}</button>}
+      <Link to="/token">{d.ticker} →</Link>
+    </div>
+  )
+}
+
 export default function Home() {
   const heroRef = useParallax<HTMLElement>()
   const [s, setS] = useState<Stats | null>(null)
@@ -78,6 +94,7 @@ export default function Home() {
             <Link to="/app" className="btn">Open the app</Link>
             <Link to="/chat" className="btn ghost">Try the chat free</Link>
           </div>
+          <CaStrip />
         </div>
         <Ticker s={s} />
       </section>

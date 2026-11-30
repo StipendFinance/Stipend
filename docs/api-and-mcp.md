@@ -8,13 +8,22 @@ The web app uses wallet sign-in (SIWE) through `GET /api/auth/nonce?addr=0x...` 
 
 API and MCP clients authenticate with bearer keys (`Authorization: Bearer sk-stp-...`) created from `/keys` or `POST /api/keys`.
 
-## OpenAI-compatible endpoints
+## OpenAI and Anthropic endpoints
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/v1/chat/completions` | Bearer key | Streaming or JSON chat completions (`model: "auto"` or any OpenRouter model ID) |
+| `POST` | `/api/v1/chat/completions` | Bearer key | OpenAI-compatible streaming or JSON chat completions (`model: "auto"` or any OpenRouter model ID) |
+| `POST` | `/api/v1/messages` | `x-api-key` or Bearer key | Native Anthropic Messages API for Claude Code (`ANTHROPIC_BASE_URL=https://stipend.finance/api`, `ANTHROPIC_API_KEY=sk-stp-...`) |
 | `GET` | `/api/v1/models` | Public | Lists `"auto"` plus all available OpenRouter models |
-| `GET` | `/api/v1/balance` | Bearer key | Returns `{ "addr", "balanceUsd" }` |
+| `GET` | `/api/v1/balance` | Bearer key | Returns `{ "addr", "balanceUsd", "tier", "markupBps" }` |
+
+### Claude Code setup (native Anthropic API)
+
+```sh
+export ANTHROPIC_BASE_URL="https://stipend.finance/api"
+export ANTHROPIC_API_KEY="sk-stp-..."
+claude
+```
 
 ### Example (curl)
 
@@ -84,10 +93,14 @@ When a wallet lacks credits for a request's max hold, the gateway responds with 
 
 The JSON body includes `required_usd_micro`, `balance_usd_micro`, and `shortfall_usd_micro` so autonomous agents can deposit, draw a sponsor credit line, or adjust `max_tokens`.
 
-## Public read endpoints
+## Public read and verification endpoints
 
-- `GET /api/config`: chain ID, RPC, explorer, contract addresses, fee parameters.
+- `GET /api/config`: chain ID, RPC, explorer, contract addresses, holder tier schedule, and fee parameters.
 - `GET /api/stats`: live `HYPE` price, vault `kHYPE` balance, harvest totals, floor reserve, credit pool totals, requests, router savings, and escrow refunds.
-- `GET /api/floor`: `FloorTreasury` reserve, burn payout bps, epoch capacity, and token binding state.
-- `GET /api/credit`: active and closed `SponsorCreditPool` lines and borrower credit scores.
+- `GET /api/floor` and `GET /api/floor/history`: `FloorTreasury` reserve, live backing per token, and hourly backing snapshots.
+- `GET /api/burn/stats` and `GET /api/burn/quote?tokens=...`: `BurnCredit` totals and live 110% USD credit quote.
+- `GET /api/stake`: `StipendStake` totals, weighted lock tiers, and live APR.
+- `GET /api/credit` and `GET /api/credit/requests`: active `SponsorCreditPool` lines, borrower credit scores, and open compute credit requests.
+- `GET /api/keepers`: harvestable vault depositors and overdue sponsor lines ready for permissionless settlement.
+- `GET /api/verify/recent` and `GET /api/verify/{ledger_id}`: sorted-pair keccak256 Merkle inclusion proof for any ledger receipt against its on-chain Elysium anchor.
 - `GET /api/ledger`: recent on-chain events, `RateOracle` posts, and hourly Merkle anchors.

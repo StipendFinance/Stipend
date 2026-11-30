@@ -18,6 +18,7 @@ export const vaultAbi = parseAbi([
   'function deposit(uint256 kIn)',
   'function withdraw(uint256 kOut)',
   'function advance(uint256 hypeAmount)',
+  'function harvest(address[] users)',
 ])
 export const creditPoolAbi = parseAbi([
   'function openLine(address borrower, uint16 feeBps, uint32 periodSec) payable returns (uint256)',
@@ -33,6 +34,18 @@ export const mandateRegistryAbi = parseAbi([
 export const floorAbi = parseAbi([
   'function depositReserve() payable',
   'function redeem(uint256 tokenAmount, uint256 minHypeOut) returns (uint256)',
+  'function quoteRedeem(uint256 tokenAmount) view returns (uint256 hypeOut, uint256 remaining)',
+])
+export const burnCreditAbi = parseAbi([
+  'function burnForCredits(uint256 amount) returns (uint256)',
+  'function burnForCredits(uint256 amount, bytes32 memo) returns (uint256)',
+])
+export const stakeVaultAbi = parseAbi([
+  'function stake(uint256 amount, uint8 tier) returns (uint256)',
+  'function unstake(uint256 positionId)',
+  'function claim() returns (uint256)',
+  'function claimToCredits() returns (uint256)',
+  'function notifyReward() payable',
 ])
 export const txUrl = (h: string) => `https://elysium.kinetiq.xyz/tx/${h}`
 export const addrUrl = (a: string) => `https://elysium.kinetiq.xyz/address/${a}`

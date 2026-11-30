@@ -55,6 +55,63 @@ create index if not exists usage_addr on usage(addr, at desc);
 create index if not exists usage_at on usage(at desc);
 create table if not exists prices (
   at timestamptz primary key, hype_usd numeric not null);
+alter table usage add column if not exists markup_bps int not null default 800;
+
+-- feature flags, token metrics, and floor snapshots
+create table if not exists settings (key text primary key, value jsonb not null, at timestamptz not null default now());
+create table if not exists khype_holders (addr text primary key, bal numeric not null, first_block bigint, last_block bigint);
+create index if not exists khype_holders_bal on khype_holders(bal desc);
+create table if not exists floor_feeds (
+  id bigserial primary key, day date unique not null, markup_usd_micro bigint not null,
+  hype_wei numeric not null, tx text, at timestamptz not null default now());
+create table if not exists community_pools (
+  id bigserial primary key, name text not null, token text not null, symbol text not null,
+  decimals int not null default 18, min_balance numeric not null, daily_micro bigint not null,
+  budget_micro bigint not null, funded_tx text, active boolean not null default true,
+  created timestamptz not null default now());
+create table if not exists community_grants (
+  pool_id bigint not null, addr text not null, day date not null, usd_micro bigint not null,
+  at timestamptz not null default now(), primary key (pool_id, addr, day));
+create table if not exists post_drafts (
+  id bigserial primary key, kind text not null, day date not null, text text not null,
+  used boolean not null default false, at timestamptz not null default now(), unique (kind, day));
+
+-- 15-update $STIPEND suite: custom routing, caching, guardrails, teams, credit market, floor telemetry
+alter table api_keys add column if not exists routing_policy text not null default 'balanced';
+alter table api_keys add column if not exists fallback_models jsonb not null default '[]'::jsonb;
+alter table api_keys add column if not exists cache_ttl_sec int not null default 0;
+alter table api_keys add column if not exists max_rpm int;
+alter table api_keys add column if not exists max_5m_micro bigint;
+alter table api_keys add column if not exists webhook_url text;
+alter table api_keys add column if not exists team_id bigint;
+alter table api_keys add column if not exists auto_paused_reason text;
+
+alter table usage add column if not exists cached_tokens int not null default 0;
+alter table usage add column if not exists cache_saved_micro bigint not null default 0;
+alter table usage add column if not exists cache_hit boolean not null default false;
+alter table usage add column if not exists free_tier_used boolean not null default false;
+
+create table if not exists response_cache (
+  cache_key text primary key, addr text not null, model text not null,
+  response jsonb not null, expires timestamptz not null, created timestamptz not null default now());
+create index if not exists response_cache_exp on response_cache(expires);
+
+create table if not exists teams (
+  id bigserial primary key, name text not null, owner_addr text not null,
+  created timestamptz not null default now());
+create table if not exists team_members (
+  team_id bigint not null, addr text not null, role text not null default 'member',
+  daily_cap_micro bigint, added timestamptz not null default now(), primary key (team_id, addr));
+
+create table if not exists credit_requests (
+  id bigserial primary key, borrower text not null, amount_hype numeric not null,
+  fee_bps int not null default 200, period_days int not null default 14,
+  purpose text not null, status text not null default 'open', line_id bigint,
+  created timestamptz not null default now());
+
+create table if not exists floor_snapshots (
+  hour timestamptz primary key, reserve_hype numeric not null, circulating numeric not null,
+  backing_per_m numeric not null, total_burned numeric not null, spot_usd numeric, hype_usd numeric);
 """
 
 

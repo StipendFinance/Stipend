@@ -25,7 +25,7 @@ function Bridge({ children }: { children: ReactNode }) {
   const send = useCallback(async (tx: TxReq) => {
     const c = await client()
     try {
-      const h = await c.sendTransaction({ to: tx.to, data: tx.data, value: tx.value, chain: elysium })
+      const h = await c.sendTransaction({ to: tx.to, data: tx.data, value: tx.value, gas: tx.gas, chain: elysium })
       const rc = await pub.waitForTransactionReceipt({ hash: h, timeout: 90_000 })
       if (rc.status !== 'success') throw new Error('Transaction reverted')
       return h

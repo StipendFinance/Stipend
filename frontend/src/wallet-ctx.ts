@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Hex } from 'viem'
 
-export type TxReq = { to: Hex; data: Hex; value?: bigint }
+export type TxReq = { to: Hex; data: Hex; value?: bigint; gas?: bigint }
 export type WalletApi = {
   ready: boolean
   address: string | null

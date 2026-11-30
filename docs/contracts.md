@@ -6,9 +6,12 @@ All contracts are compiled with Solidity `0.8.24` and verified on Elysium (`http
 
 | Contract | Address | Source |
 | --- | --- | --- |
+| `$STIPEND` | `0x3972Cc8817646f3E516e83ec904F554cD64CB69f` | ERC-20 token on Elysium |
 | `StipendVault` | `0xb8065d3894C6c0511458628c814acfC66758C562` | `contracts/src/StipendVault.sol` |
 | `RateOracle` | `0xD4369BcEf06350AaB5214C7cDFb0514286561e5a` | `contracts/src/RateOracle.sol` |
 | `FloorTreasury` | `0x1e61e471a58a5C022118a4222C386EE9ad3958a9` | `contracts/src/FloorTreasury.sol` |
+| `BurnCredit` | `0x51c6f34798F000BF9023f4DB9CA428E4B09Ece1B` | `contracts/src/BurnCredit.sol` |
+| `StipendStake` | `0x50Ad4068550DBDE8F0c7cffC7011b496905D0a24` | `contracts/src/StipendStake.sol` |
 | `SponsorCreditPool` | `0x7D4A9623c014471863Fa1351b164b8D430b13C44` | `contracts/src/SponsorCreditPool.sol` |
 | `MandateRegistry` | `0x36f233e7c919231839f702638FB36023212Af14f` | `contracts/src/MandateRegistry.sol` |
 
@@ -45,3 +48,16 @@ All contracts are compiled with Solidity `0.8.24` and verified on Elysium (`http
 - `setMandate(keyHash, successor, perCallMicro, dailyMicro, monthlyMicro, expiresAt, modelSetHash)`: anchors a key's spend envelope on-chain. Enforces `perCall <= daily <= monthly`. After `expiresAt`, the named `successor` can assume control.
 - `revokeMandate(keyHash)`: instant irreversible kill switch callable at any time by either `owner` or `successor`.
 - `isActive(keyHash)`: returns true only when registered, unrevoked, and unexpired.
+
+## BurnCredit
+
+- `burnForCredits(address recipient, uint256 tokenAmount, bytes32 ref)`: pulls `tokenAmount` of `$STIPEND` from the caller, sends it permanently to `0x000000000000000000000000000000000000dEaD`, updates `totalBurned` and `burnedBy[recipient]`, and emits `CreditsBurned(payer, recipient, tokenAmount, ref, totalBurned)`.
+- Immutable with no admin withdraw and no pause. The backend indexer credits `110%` of live `$STIPEND` spot USD value into the recipient's AI balance.
+
+## StipendStake
+
+- `stake(uint256 amount, uint8 lockTier)`: locks `$STIPEND` for 7 days (`tier 0`, 1.0x weight), 30 days (`tier 1`, 1.5x weight), or 90 days (`tier 2`, 2.5x weight). No token inflation is minted.
+- `fundRewards()` / `receive()`: accepts native `HYPE` fee revenue and increases `accRewardPerWeight` across all active weighted stakers.
+- `claim()`: sends pending `HYPE` rewards directly to the staker's wallet.
+- `claimToCredits(address recipient)`: routes pending `HYPE` rewards to `treasury` and emits `RewardCredited`, which the backend indexes into instant AI compute credits.
+- `unstake(uint256 posId)`: unlocks staked `$STIPEND` after `unlockAt` and flushes any pending rewards.

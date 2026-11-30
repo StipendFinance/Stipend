@@ -6,8 +6,8 @@ import httpx
 from web3 import Web3
 from web3.middleware import ExtraDataToPOAMiddleware
 
-from .config import (CREDIT_POOL, ELYSIUM_RPC, FLOOR, HL_INFO, HYPEREVM_RPC, KEEPER_KEY, KHYPE,
-                     MANDATE_REGISTRY, ORACLE, ROOT, STAKING_ACCOUNTANT, VAULT)
+from .config import (BURN_CREDIT, CREDIT_POOL, ELYSIUM_RPC, FLOOR, HL_INFO, HYPEREVM_RPC, KEEPER_KEY, KHYPE,
+                     MANDATE_REGISTRY, ORACLE, ROOT, STAKE_VAULT, STAKING_ACCOUNTANT, VAULT)
 
 ely = Web3(Web3.HTTPProvider(ELYSIUM_RPC, request_kwargs={"timeout": 20}))
 ely.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
@@ -18,7 +18,10 @@ ORACLE_ABI = json.loads((ROOT / "abi" / "RateOracle.json").read_text())
 FLOOR_ABI = json.loads((ROOT / "abi" / "FloorTreasury.json").read_text())
 CREDIT_ABI = json.loads((ROOT / "abi" / "SponsorCreditPool.json").read_text())
 MANDATE_ABI = json.loads((ROOT / "abi" / "MandateRegistry.json").read_text())
+BURN_CREDIT_ABI = json.loads((ROOT / "abi" / "BurnCredit.json").read_text()) if (ROOT / "abi" / "BurnCredit.json").exists() else []
+STAKE_VAULT_ABI = json.loads((ROOT / "abi" / "StipendStake.json").read_text()) if (ROOT / "abi" / "StipendStake.json").exists() else []
 ERC20_ABI = [
+    {"name": "totalSupply", "type": "function", "stateMutability": "view", "inputs": [], "outputs": [{"type": "uint256"}]},
     {"name": "balanceOf", "type": "function", "stateMutability": "view",
      "inputs": [{"name": "a", "type": "address"}], "outputs": [{"type": "uint256"}]},
     {"name": "allowance", "type": "function", "stateMutability": "view",
@@ -48,6 +51,14 @@ def mandate_registry():
     return ely.eth.contract(address=Web3.to_checksum_address(MANDATE_REGISTRY), abi=MANDATE_ABI) if MANDATE_REGISTRY else None
 
 
+def burn_credit():
+    return ely.eth.contract(address=Web3.to_checksum_address(BURN_CREDIT), abi=BURN_CREDIT_ABI) if (BURN_CREDIT and BURN_CREDIT_ABI) else None
+
+
+def stake_vault():
+    return ely.eth.contract(address=Web3.to_checksum_address(STAKE_VAULT), abi=STAKE_VAULT_ABI) if (STAKE_VAULT and STAKE_VAULT_ABI) else None
+
+
 def khype():
     return ely.eth.contract(address=Web3.to_checksum_address(KHYPE), abi=ERC20_ABI)
 
@@ -74,10 +85,11 @@ def keeper():
     return ely.eth.account.from_key(KEEPER_KEY) if KEEPER_KEY else None
 
 
-def send(fn, gas: int = 400_000) -> str:
+def send(fn, gas: int = 400_000, value: int = 0) -> str:
     acct = keeper()
     tx = fn.build_transaction({
         "from": acct.address,
+        "value": value,
         "nonce": ely.eth.get_transaction_count(acct.address, "pending"),
         "chainId": 99901,
         "gas": gas,
@@ -101,3 +113,37 @@ def send_data(data: bytes) -> str:
     h = ely.eth.send_raw_transaction(signed.raw_transaction)
     ely.eth.wait_for_transaction_receipt(h, timeout=60)
     return "0x" + h.hex().removeprefix("0x")
+
+
+MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11"
+_MC_ABI = [{"name": "aggregate3", "type": "function", "stateMutability": "payable",
+            "inputs": [{"name": "calls", "type": "tuple[]", "components": [
+                {"name": "target", "type": "address"}, {"name": "allowFailure", "type": "bool"},
+                {"name": "callData", "type": "bytes"}]}],
+            "outputs": [{"name": "r", "type": "tuple[]", "components": [
+                {"name": "success", "type": "bool"}, {"name": "returnData", "type": "bytes"}]}]},
+           {"name": "getEthBalance", "type": "function", "stateMutability": "view",
+            "inputs": [{"name": "a", "type": "address"}], "outputs": [{"type": "uint256"}]}]
+
+
+def multicall(fns: list) -> list:
+    """One eth_call for many view calls (the public RPC rate-limits bursts). Each item is a bound
+    contract function; failed calls come back as None."""
+    from eth_abi import decode
+    mc = ely.eth.contract(address=Web3.to_checksum_address(MULTICALL3), abi=_MC_ABI)
+    calls = [(fn.address, True, fn._encode_transaction_data()) for fn in fns]
+    res = mc.functions.aggregate3(calls).call()
+    out = []
+    for fn, (ok, data) in zip(fns, res):
+        if not ok:
+            out.append(None)
+            continue
+        types = [o["type"] if o["type"] != "tuple" else "(" + ",".join(c["type"] for c in o["components"]) + ")" for o in fn.abi["outputs"]]
+        v = decode(types, data)
+        out.append(v[0] if len(v) == 1 else v)
+    return out
+
+
+def eth_balance_fn(addr: str):
+    mc = ely.eth.contract(address=Web3.to_checksum_address(MULTICALL3), abi=_MC_ABI)
+    return mc.functions.getEthBalance(Web3.to_checksum_address(addr))

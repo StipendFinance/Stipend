@@ -20,8 +20,12 @@ ORACLE = os.environ.get("ORACLE_ADDRESS") or DEPLOY.get("oracle", "")
 FLOOR = os.environ.get("FLOOR_ADDRESS") or DEPLOY.get("floor", "")
 CREDIT_POOL = os.environ.get("CREDIT_POOL_ADDRESS") or DEPLOY.get("creditPool", "")
 MANDATE_REGISTRY = os.environ.get("MANDATE_REGISTRY_ADDRESS") or DEPLOY.get("mandateRegistry", "")
+BURN_CREDIT = os.environ.get("BURN_CREDIT_ADDRESS") or DEPLOY.get("burnCredit", "")
+STAKE_VAULT = os.environ.get("STAKE_VAULT_ADDRESS") or DEPLOY.get("stakeVault", "")
+STIPEND_TOKEN = os.environ.get("TOKEN_ADDRESS") or DEPLOY.get("token", "0x3972Cc8817646f3E516e83ec904F554cD64CB69f")
 START_BLOCK = int(os.environ.get("START_BLOCK") or DEPLOY.get("block", 0))
 UPGRADES_BLOCK = int(os.environ.get("UPGRADES_BLOCK") or DEPLOY.get("upgradesBlock", START_BLOCK))
+TOKENOMICS_BLOCK = int(os.environ.get("TOKENOMICS_BLOCK") or DEPLOY.get("tokenomicsBlock", UPGRADES_BLOCK))
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://app:app@localhost:5432/app")
 OPENROUTER_KEY = os.environ.get("OPENROUTER_API_KEY", "")
@@ -31,6 +35,12 @@ PUBLIC_ORIGIN = os.environ.get("PUBLIC_ORIGIN", "https://stipend.finance")
 
 USER_SHARE_BPS = 9000  # 90% of yield becomes the depositor's credits
 MARKUP_BPS = 800  # 8% on model cost
+BURN_BONUS_BPS = 11_000  # 110% spot USD value in instant credits on $STIPEND burn
+HOLDER_FREE_500K_MICRO = 250_000  # $0.25/day free frontier allowance for 500k+ $STIPEND
+HOLDER_FREE_2M_MICRO = 1_000_000  # $1.00/day free frontier allowance for 2M+ $STIPEND
+HOLDER_FREE_GLOBAL_MICRO = 15_000_000  # $15/day global cap across all holder free calls
+TEAM_STAKE_MIN = 1_000_000  # 1M staked $STIPEND unlocks shared Team/DAO workspaces
+SPONSOR_BOOST_STAKE_MIN = 250_000  # 250k staked $STIPEND boosts sponsor yield 25% -> 40%
 PRACTICE_MODEL = "deepseek/deepseek-v4.1-flash"
 AUTO_FAST_MODEL = "deepseek/deepseek-v4.1-flash"
 AUTO_FRONTIER_MODEL = "anthropic/claude-sonnet-5.5"

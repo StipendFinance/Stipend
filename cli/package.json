@@ -1,0 +1,10 @@
+{
+  "name": "stipend-cli",
+  "version": "1.0.0",
+  "description": "Terminal CLI for Stipend AI credits, $STIPEND holder tiers, burn quotes, and Claude Code setup",
+  "type": "module",
+  "bin": {
+    "stipend": "./stipend.mjs"
+  },
+  "license": "MIT"
+}

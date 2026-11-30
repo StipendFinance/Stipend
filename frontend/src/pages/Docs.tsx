@@ -21,13 +21,18 @@ export default function Docs() {
       <p>Every API and MCP key carries a spend envelope: per-call cap, daily cap, monthly cap, allowed models, expiry date, optional successor address, and an instant kill switch. Key owners can anchor their mandate hash on-chain in MandateRegistry. Calls that exceed balance return an x402 payment challenge header so autonomous agents can quote and top up programmatically.</p>
       <h3>Smart routing and output-checked escrow</h3>
       <p>Setting model to auto routes simple prompts to a fast model and deep/code prompts to frontier models, recording exact cost savings on every receipt. Failed or empty upstream responses automatically refund the reserved credit hold to zero.</p>
-      <h3>Redemption floor</h3>
-      <p>FloorTreasury accumulates protocol reserves in native HYPE with no admin drain and no pause. Once the platform token is bound (one-shot, irreversible), holders can burn tokens for 98.5% of backing HYPE per token inside a 10% per-hour epoch capacity. Every redemption raises backing per remaining token.</p>
+      <h3>Redemption floor, Burn-to-Compute &amp; $STIPEND staking</h3>
+      <p>FloorTreasury is permanently bound on-chain to $STIPEND (0x3972Cc8817646f3E516e83ec904F554cD64CB69f) with no admin withdraw and no pause. Holders can burn $STIPEND for 98.5% of backing HYPE per token inside a 10% per-hour epoch capacity, or burn $STIPEND via BurnCredit for 110% of spot USD value in instant AI credits. Locking $STIPEND in StipendStake (7d, 30d, or 90d) earns streaming native HYPE fee revenue (claimable as HYPE or directly as AI credits), counts toward all 0% wholesale markup &amp; free daily frontier holder tiers, raises day-one advances up to 3x, lifts sponsor yield to 40% at 250k staked, and unlocks shared Team/DAO workspaces at 1M staked.</p>
+      <h3>Native Anthropic Messages API (Claude Code) &amp; OpenAI API</h3>
+      <p>Point Claude Code directly at https://stipend.finance/api (POST /api/v1/messages) with x-api-key: sk-stp-... or point any OpenAI SDK / Cursor / Cline client at https://stipend.finance/api/v1. Keys support balanced/economy/frontier/custom failover routing, upstream prompt caching plus exact-response caching, runaway-agent circuit breakers, and x402 burn-proof instant top-ups.</p>
       <h3>Contracts on Elysium</h3>
       <ul className="addrs">
+        <li>$STIPEND <a href={addrUrl('0x3972Cc8817646f3E516e83ec904F554cD64CB69f')} target="_blank" rel="noreferrer">0x3972Cc8817646f3E516e83ec904F554cD64CB69f</a></li>
         {cfg?.vault && <li>StipendVault <a href={addrUrl(cfg.vault)} target="_blank" rel="noreferrer">{cfg.vault}</a></li>}
         {cfg?.oracle && <li>RateOracle <a href={addrUrl(cfg.oracle)} target="_blank" rel="noreferrer">{cfg.oracle}</a></li>}
         {cfg?.floor && <li>FloorTreasury <a href={addrUrl(cfg.floor)} target="_blank" rel="noreferrer">{cfg.floor}</a></li>}
+        {cfg?.burnCredit && <li>BurnCredit <a href={addrUrl(cfg.burnCredit)} target="_blank" rel="noreferrer">{cfg.burnCredit}</a></li>}
+        {cfg?.stakeVault && <li>StipendStake <a href={addrUrl(cfg.stakeVault)} target="_blank" rel="noreferrer">{cfg.stakeVault}</a></li>}
         {cfg?.creditPool && <li>SponsorCreditPool <a href={addrUrl(cfg.creditPool)} target="_blank" rel="noreferrer">{cfg.creditPool}</a></li>}
         {cfg?.mandateRegistry && <li>MandateRegistry <a href={addrUrl(cfg.mandateRegistry)} target="_blank" rel="noreferrer">{cfg.mandateRegistry}</a></li>}
         <li>kHYPE <a href={addrUrl('0x248888d396a546a69a188f3deb476964e581e9d0')} target="_blank" rel="noreferrer">0x248888d396a546a69a188f3deb476964e581e9d0</a></li>

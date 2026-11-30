@@ -6,18 +6,96 @@ export type Stats = {
   mandatesAnchored?: number
   depositors: number; earnedUsd: number; spentUsd: number; savedUsd?: number; refundedCalls?: number
   requests: number; tokens: number; requests24: number
-  lastHarvest: string | null
+  lastHarvest: string | null; block?: number
+}
+export type HolderProfile = {
+  held: number; walletHeld: number; stakedHeld: number; bps: number; tier: number; tierName: string
+  freeDailyUsd: number; freeDailyMicro: number; maxKeys: number; advanceCapBps: number
+  customRouting: boolean; sponsorBoost: boolean; teamGate: boolean
 }
 export type Me = {
   addr: string | null; balanceUsd?: number; kBal?: string; principal?: string; debt?: string; maxAdvance?: string
   withdrawable?: string; wallet?: string; allowance?: string; hype?: string
-  ledger?: { kind: string; usd: number; meta: Record<string, unknown>; at: string }[]
+  tier?: HolderProfile; freeUsedTodayUsd?: number; cacheSaved30Usd?: number
+  ledger?: { id?: number; kind: string; usd: number; meta: Record<string, unknown>; at: string }[]
   daily?: { day: string; earned: number; spent: number }[]
 }
 export type Config = {
   chainId: number; rpc: string; explorer: string; vault: string; oracle: string
-  floor?: string; creditPool?: string; mandateRegistry?: string
-  khype: string; userShareBps: number; markupBps: number; practiceModel: string
+  floor?: string; creditPool?: string; mandateRegistry?: string; burnCredit?: string; stakeVault?: string
+  khype: string; userShareBps: number; markupBps: number; burnBonusBps?: number; practiceModel: string
+  token?: TokenMeta | null; ticker?: string; drops?: Record<string, string>; changelog?: ChangeItem[]
+}
+export type TokenMeta = { address: string; symbol: string; name: string; decimals: number; supply: string }
+export type ChangeItem = { drop: number; slug: string; at: string; text: string }
+export type Tier = { min: number; bps: number }
+export type TokenPage = {
+  token: TokenMeta | null; ticker: string; tiers: Tier[]; baseMarkupBps: number
+  market: { priceUsd?: number | null; priceHype?: number | null; fdv?: number | null; liquidityUsd?: number | null; volume24?: number | null; change24?: number | null; url?: string | null } | null
+  redemptions: { tx: string; burned: string; hype: string; at: string }[]
+  feeds: { from: string; tx: string; hype: string; at: string }[]
+  feeders: { addr: string; count: number; hype: string }[]
+  markupFeeds: { day: string; markupUsd: number; hype: string; tx: string | null }[]
+}
+export type TierState = {
+  held: number; walletHeld?: number; stakedHeld?: number; bps: number; tier: number; tierName?: string
+  freeDailyUsd?: number; maxKeys?: number; advanceCapBps?: number; customRouting?: boolean
+  sponsorBoost?: boolean; teamGate?: boolean
+  live: boolean; tiers: Tier[]; baseBps: number; saved30Usd: number
+}
+export type BurnStats = {
+  configured: boolean; address: string; token: string; bonusBps: number
+  priceUsd: number; effectivePriceUsd: number; totalBurned: string; burnCount: number
+  recent: { addr: string; tx: string; tokens: string; usd: number; at: string }[]
+}
+export type StakePosition = { id: number; amount: string; weight: string; unlockAt: number; tier: number; active: boolean }
+export type StakeState = {
+  configured: boolean; address?: string; token?: string; totalStaked?: string; totalStakedUsd?: number
+  totalWeight?: string; totalRewardsDistributedHype?: string; totalRewardsDistributedUsd?: number; undistributedHype?: string
+  tiers?: { tier: number; days: number; mult: string; multBps: number }[]
+  user?: { staked: string; weight: string; pendingHype: string; pendingUsd: number; advanceMultiplierBps: number; positions: StakePosition[] }
+}
+export type CreditRequest = {
+  id: number; borrower: string; amountHype: number; feeBps: number; periodDays: number
+  purpose: string; status: string; lineId: number | null; created: string
+  score: { repaidCount: number; defaultCount: number; scoreBps: number }
+}
+export type TeamWorkspace = {
+  id: number; name: string; owner: string; poolBalanceUsd: number; created: string
+  members: { addr: string; role: string; dailyCapUsd: number | null }[]
+  keys: { id: number; name: string; prefix: string; paused: boolean; dailyCapUsd: number | null; spent30: number; calls: number }[]
+}
+export type FloorPoint = { hour: string; reserveHype: number; circulating: number; backingPerM: number; totalBurned: number; spotUsd: number | null; hypeUsd: number | null }
+export type KeeperBoard = {
+  vault: string | null; creditPool: string | null; rate: string; rateAt: number; rateDropped: boolean
+  harvestable: { addr: string; surplusK: string; surplusHype: string }[]
+  activeCreditLines: { id: number; sponsor: string; borrower: string; drawnHype: string; feeDueHype: string; dueAt: number; isOverdue: boolean; bountyHype: string }[]
+  epochRemainingHype: string; nextEpochAt: number
+}
+export type VerifyProof = {
+  id: number; addr: string; kind: string; usd: number; ref: string; at: string; hour: string; hourTimestamp: number
+  leaf: string; leafHash: string; index: number; totalLeaves: number; proof: string[]; computedRoot: string
+  anchored: boolean; anchorTx: string | null; anchoredRoot: string | null; matchesAnchor: boolean
+}
+export type YieldBoard = {
+  khypeSupply: number; holders: number; hypeUsd: number; rate: number; earned24Usd: number; stipend24Usd: number
+  chatUsd: number; chatModel: string; chats24: number; indexedTo?: number
+  top: { addr: string; label: string | null; khype: number; earned24Usd: number; chats24: number }[]
+}
+export type WalletYield = {
+  addr: string; label: string | null; khype: number; inStipend: number; hype: number
+  earned24Usd: number; earned30Usd: number; yearUsd: number; chats24: number; chats30: number
+  chatUsd: number; chatModel: string; creditsUsd: number; tier: { held: number; bps: number; tier: number } | null
+}
+export type SwapQuote = { to: string; value: string; data: string; out: string; minOut: string; impactBps: number; hook: string; slippageBps: number; tooBig: boolean }
+export type AgentsBoard = {
+  keys: number; active24: number; calls24: number; spend24Usd: number; calls: number; spendUsd: number; anchored: number
+  rows: { key: string; anchored: boolean; mandateTx: string | null; lastUsed: string | null; calls24: number; spend24Usd: number; calls: number; spendUsd: number; model: string | null }[]
+  models: { model: string; calls: number; usd: number }[]
+}
+export type Community = {
+  live: boolean
+  pools: { id: number; name: string; symbol: string; token: string; minBalance: number; dailyUsd: number; budgetLeftUsd: number; claimsToday: number; fundedTx: string | null; held?: number; eligible?: boolean; claimedToday?: boolean }[]
 }
 export type Model = { id: string; name: string; context: number; in_per_m: number; out_per_m: number }
 export type CreditLine = {
@@ -64,7 +142,8 @@ export const fmt = {
 
 export type StreamUsage = {
   cost_usd?: number; saved_usd?: number; routed_model?: string; escrow_checked?: boolean
-  prompt_tokens?: number; completion_tokens?: number
+  prompt_tokens?: number; completion_tokens?: number; markup_bps?: number
+  cached_tokens?: number; cache_saved_usd?: number; cache_hit?: boolean; free_stipend?: boolean
 }
 
 /** read an SSE chat stream from our API; calls onText for each delta, returns the final usage */

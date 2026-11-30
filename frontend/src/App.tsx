@@ -3,7 +3,8 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { startSky } from './sky'
 import { SessionProvider, useSession } from './session'
 import { useWallet } from './wallet-ctx'
-import { fmt } from './api'
+import { api, fmt, type Stats } from './api'
+import { DROP_PATH, useDrops } from './drops'
 import { GITHUB_URL, GitHubIcon, XIcon, X_HANDLE, X_URL } from './social'
 import Home from './pages/Home'
 
@@ -13,6 +14,49 @@ const Chat = lazy(() => import('./pages/Chat'))
 const Keys = lazy(() => import('./pages/Keys'))
 const Ledger = lazy(() => import('./pages/Ledger'))
 const Docs = lazy(() => import('./pages/Docs'))
+const Token = lazy(() => import('./pages/Token'))
+const Yield = lazy(() => import('./pages/Yield'))
+const Agents = lazy(() => import('./pages/Agents'))
+const Credit = lazy(() => import('./pages/Credit'))
+const Teams = lazy(() => import('./pages/Teams'))
+const Keepers = lazy(() => import('./pages/Keepers'))
+const Verify = lazy(() => import('./pages/Verify'))
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+
+/** top bar: the newest drop (dated, links to it) and a live pulse of the chain */
+function NewBar() {
+  const d = useDrops()
+  const [s, setS] = useState<Stats | null>(null)
+  const on = d.live(0)
+  useEffect(() => {
+    if (!on) return
+    const f = () => api<Stats>('/stats').then(setS).catch(() => {})
+    f(); const t = setInterval(f, 15000); return () => clearInterval(t)
+  }, [on])
+  const item = d.changelog[0] ?? (d.preview ? { slug: 'token', at: new Date().toISOString(), text: `${d.ticker} is live. Burn it for its HYPE backing any time.` } : null)
+  useEffect(() => {
+    document.documentElement.dataset.bar = on && item ? '1' : ''
+    return () => { document.documentElement.dataset.bar = '' }
+  }, [on, item])
+  if (!on || !item) return null
+  return (
+    <div className="newbar">
+      <Link to={DROP_PATH[item.slug] || '/'} className="nb-item">
+        <span className="nb-tag">New · {day(item.at)}</span>
+        <span className="nb-text">{item.text}</span>
+        <span className="nb-go">See it →</span>
+      </Link>
+      {s && (
+        <span className="nb-pulse" aria-label="Live">
+          <i />
+          {`HYPE ${fmt.usd(s.hypeUsd)}`}
+          {s.block ? ` · block ${fmt.num(s.block)}` : ''}
+        </span>
+      )}
+    </div>
+  )
+}
 
 function useTheme() {
   const [dark, setDark] = useState(() => localStorage.getItem('stipend.theme') === 'dark')
@@ -69,6 +113,7 @@ function Nav({ dark, setDark, app }: { dark: boolean; setDark: (v: boolean) => v
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const loc = useLocation()
+  const drops = useDrops()
   useEffect(() => { const f = () => setScrolled(scrollY > 8); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   useEffect(() => setOpen(false), [loc.pathname])
   return (
@@ -78,7 +123,10 @@ function Nav({ dark, setDark, app }: { dark: boolean; setDark: (v: boolean) => v
         <NavLink to="/app">Vault</NavLink>
         <NavLink to="/chat">Chat</NavLink>
         <NavLink to="/keys">API</NavLink>
+        <NavLink to="/credit">Credit</NavLink>
+        <NavLink to="/teams">Teams</NavLink>
         <NavLink to="/ledger">Ledger</NavLink>
+        {drops.live(0) && <NavLink to="/token" className="nav-token">{drops.ticker}</NavLink>}
         <NavLink to="/docs">Docs</NavLink>
       </nav>
       <div className="right">
@@ -140,9 +188,13 @@ export default function App() {
   const loc = useLocation()
   useEffect(() => { scrollTo(0, 0) }, [loc.pathname])
   const shell = (el: ReactNode) => <AppShell dark={dark} setDark={setDark}>{el}</AppShell>
+  const drops = useDrops()
+  const gate = (n: number, el: ReactNode) => (drops.live(n) ? shell(el) : drops.ready ? notFound : null)
+  const notFound = <><Nav dark={dark} setDark={setDark} app={false} /><main className="page"><div className="card narrow"><h2 className="serif">Nothing here.</h2><Link to="/" className="btn">Back home</Link></div></main></>
   return (
     <>
       <Sky dark={dark} />
+      <NewBar />
       <Routes>
         <Route path="/" element={<><Nav dark={dark} setDark={setDark} app={false} /><Home /></>} />
         <Route path="/app" element={shell(<AppPage />)} />
@@ -150,7 +202,15 @@ export default function App() {
         <Route path="/keys" element={shell(<Keys />)} />
         <Route path="/ledger" element={shell(<Ledger />)} />
         <Route path="/docs" element={shell(<Docs />)} />
-        <Route path="*" element={<><Nav dark={dark} setDark={setDark} app={false} /><main className="page"><div className="card narrow"><h2 className="serif">Nothing here.</h2><Link to="/" className="btn">Back home</Link></div></main></>} />
+        <Route path="/token" element={gate(0, <Token />)} />
+        <Route path="/yield" element={gate(1, <Yield />)} />
+        <Route path="/w/:addr" element={gate(1, <Yield />)} />
+        <Route path="/agents" element={gate(5, <Agents />)} />
+        <Route path="/credit" element={shell(<Credit />)} />
+        <Route path="/teams" element={shell(<Teams />)} />
+        <Route path="/keepers" element={shell(<Keepers />)} />
+        <Route path="/verify" element={shell(<Verify />)} />
+        <Route path="*" element={notFound} />
       </Routes>
     </>
   )

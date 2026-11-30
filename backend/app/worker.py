@@ -8,9 +8,11 @@ from decimal import Decimal
 
 from web3 import Web3
 
-from . import db
-from .chain import credit_pool, ely, floor_contract, hype_usd, keeper, oracle, send, send_data, source_rate, vault
-from .config import CREDIT_POOL, FLOOR, START_BLOCK, UPGRADES_BLOCK, USER_SHARE_BPS, VAULT
+from . import db, jobs, pro
+from .chain import (burn_credit, credit_pool, ely, floor_contract, hype_usd, keeper, oracle, send,
+                    send_data, source_rate, stake_vault, vault)
+from .config import (BURN_BONUS_BPS, BURN_CREDIT, CREDIT_POOL, FLOOR, STAKE_VAULT, START_BLOCK,
+                     TOKENOMICS_BLOCK, UPGRADES_BLOCK, USER_SHARE_BPS, VAULT)
 
 log = logging.getLogger("worker")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -98,7 +100,7 @@ def index_upgrade_events():
                 found.append((n, lg))
     if FLOOR:
         fl = floor_contract()
-        for n in ("ReserveDeposited", "Redeemed"):
+        for n in ("ReserveDeposited", "Redeemed", "TokenBound"):
             ev = getattr(fl.events, n)
             for lg in ev.get_logs(from_block=start, to_block=end):
                 found.append((n, lg))
@@ -130,6 +132,66 @@ def index_upgrade_events():
                   (end,))
     if found:
         log.info("indexed %d upgrade events up to %d", len(found), end)
+
+
+def index_tokenomics_events():
+    if not (BURN_CREDIT or STAKE_VAULT):
+        return
+    row = db.one("select block from cursor where name='tokenomics'")
+    start = row["block"] + 1 if row else TOKENOMICS_BLOCK
+    head = ely.eth.block_number
+    if start > head:
+        return
+    end = min(head, start + CHUNK)
+    found = []
+    bc = burn_credit()
+    if bc:
+        for lg in bc.events.CreditsBurned.get_logs(from_block=start, to_block=end):
+            found.append(("CreditsBurned", lg))
+    sv = stake_vault()
+    if sv:
+        for n in ("Staked", "Unstaked", "RewardNotified", "RewardClaimed", "RewardCredited"):
+            ev = getattr(sv.events, n)
+            for lg in ev.get_logs(from_block=start, to_block=end):
+                found.append((n, lg))
+    found.sort(key=lambda x: (x[1]["blockNumber"], x[1]["logIndex"]))
+    ts_cache: dict[int, datetime] = {}
+    with db.tx() as c:
+        for n, lg in found:
+            bn = lg["blockNumber"]
+            at = ts_cache.setdefault(bn, _ts(bn))
+            txh = "0x" + lg["transactionHash"].hex().removeprefix("0x")
+            ref = f"{txh}:{lg['logIndex']}"
+            a = dict(lg["args"])
+            addr = (a.get("user") or a.get("from") or "0x0").lower()
+            data = {k: (val.hex() if isinstance(val, (bytes, bytearray)) else str(val)) for k, val in a.items()}
+            if n == "CreditsBurned":
+                usd_m = pro.burn_credit_usd_micro(int(a["tokenAmount"]))
+                data["usd_micro"] = str(usd_m)
+                ins = c.execute(
+                    "insert into chain_events(ref,block,tx,kind,addr,data,at) values(%s,%s,%s,%s,%s,%s,%s) on conflict do nothing returning ref",
+                    (ref, bn, txh, n, addr, json.dumps(data), at),
+                ).fetchone()
+                if ins:
+                    c.execute(
+                        "insert into ledger(addr,kind,usd_micro,ref,meta,at) values(%s,'burn_credit',%s,%s,%s,%s) on conflict do nothing",
+                        (addr, usd_m, ref, json.dumps({"tokens": str(a["tokenAmount"]), "burnId": str(a["burnId"]), "tx": txh, "bonusBps": BURN_BONUS_BPS}), at),
+                    )
+            else:
+                ins = c.execute(
+                    "insert into chain_events(ref,block,tx,kind,addr,data,at) values(%s,%s,%s,%s,%s,%s,%s) on conflict do nothing returning ref",
+                    (ref, bn, txh, n, addr, json.dumps(data), at),
+                ).fetchone()
+                if ins and n == "RewardCredited":
+                    hype_w = int(a["hypeAmount"])
+                    usd_m = int(Decimal(hype_w) / Decimal(10**18) * hype_usd() * Decimal(1_000_000))
+                    c.execute(
+                        "insert into ledger(addr,kind,usd_micro,ref,meta,at) values(%s,'stake_credit',%s,%s,%s,%s) on conflict do nothing",
+                        (addr, usd_m, ref, json.dumps({"hype": str(hype_w), "tx": txh}), at),
+                    )
+        c.execute("insert into cursor(name,block) values('tokenomics',%s) on conflict(name) do update set block=excluded.block", (end,))
+    if found:
+        log.info("indexed %d tokenomics events up to %d", len(found), end)
 
 
 def relay_rate(force=False):
@@ -214,6 +276,7 @@ def main():
         try:
             index_events()
             index_upgrade_events()
+            index_tokenomics_events()
             if time.time() - last_rate > 300:
                 relay_rate()
                 last_rate = time.time()
@@ -225,6 +288,7 @@ def main():
                 record_price()
                 last_price = time.time()
             anchor_hour()
+            jobs.tick()
         except Exception:
             log.exception("loop error")
         time.sleep(20)

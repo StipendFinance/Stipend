@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, fmt, type CreditState, type FloorState } from '../api'
 import { addrUrl, txUrl } from '../chain'
 import { useSession } from '../session'
@@ -18,6 +19,11 @@ function eventSummary(e: { kind: string; data: Record<string, string> }) {
   if (e.kind === 'DefaultSettled') return `Line #${e.data.lineId} · ${fmt.wei(e.data.slashedHype, 4)} HYPE slashed`
   if (e.kind === 'ReserveDeposited') return `${fmt.wei(e.data.amount, 4)} HYPE added to FloorTreasury`
   if (e.kind === 'Redeemed') return `${fmt.wei(e.data.hypeOut, 4)} HYPE floor redeemed`
+  if (e.kind === 'TokenBound') return `FloorTreasury permanently bound to ${fmt.short(e.data.token || '')}`
+  if (e.kind === 'CreditsBurned') return `${fmt.wei(e.data.tokenAmount, 0)} $STIPEND burned for AI credits`
+  if (e.kind === 'Staked') return `${fmt.wei(e.data.amount, 0)} $STIPEND staked (tier ${e.data.tier})`
+  if (e.kind === 'Unstaked') return `${fmt.wei(e.data.amount, 0)} $STIPEND unstaked`
+  if (e.kind === 'RewardCredited') return `${fmt.wei(e.data.hypeAmount, 5)} HYPE staking reward routed to AI credits`
   return e.kind
 }
 
@@ -38,7 +44,13 @@ export default function Ledger() {
   return (
     <div className="stack">
       <section className="card" data-r>
-        <h2 className="serif">Public ledger</h2>
+        <div className="card-h">
+          <h2 className="serif">Public ledger</h2>
+          <span className="row">
+            <Link to="/verify" className="btn ghost sm">Verify Merkle receipt</Link>
+            <Link to="/keepers" className="btn ghost sm">Browser keepers</Link>
+          </span>
+        </div>
         <p className="lead">Every vault action, sponsor credit draw, floor reserve deposit, and hourly Merkle anchor is read straight from Elysium. Router savings and output-checked escrow refunds are tracked alongside spend.</p>
         <div className="live">
           <div><b>{stats?.totalK ? fmt.wei(stats.totalK, 3) : '0'}</b><span>kHYPE in vault</span></div>
