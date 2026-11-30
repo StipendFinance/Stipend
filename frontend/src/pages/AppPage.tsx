@@ -379,7 +379,7 @@ export default function AppPage() {
         <Bars daily={live ? s.me?.daily || [] : []} />
       </section>
 
-      <div className="two">
+      <div className="two" style={{ gridColumn: '1 / -1' }}>
         <AutoPilotCard live={live} />
         <BillImporterCard />
       </div>

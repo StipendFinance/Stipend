@@ -250,7 +250,7 @@ curl ${origin}/api/v1/audio/speech \\
         <div className="tabs small">
           {(Object.keys(snippets) as (keyof typeof snippets)[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t === 'claudeCode' ? 'Claude Code (Anthropic)' : t === 'cursor' ? 'Cursor / Cline' : t === 'mcp' ? 'MCP' : t === 'x402' ? 'x402 Auto-Burn' : t === 'curl' ? 'Anthropic curl' : 'OpenAI Python'}
+              {t === 'claudeCode' ? 'Claude Code (Anthropic)' : t === 'cursor' ? 'Cursor / Cline' : t === 'mcp' ? 'MCP' : t === 'x402' ? 'x402 Auto-Burn' : t === 'curl' ? 'Anthropic curl' : t === 'search' ? 'Web Search' : t === 'voice' ? 'Voice STT / TTS' : 'OpenAI Python'}
             </button>
           ))}
           <span className="grow" /><Copy text={snippets[tab]} />
