@@ -1,6 +1,6 @@
 export const X_URL = 'https://x.com/StipendBills'
 export const X_HANDLE = '@StipendBills'
-export const GITHUB_URL = 'https://github.com/StipendFinance/stipend'
+export const GITHUB_URL = 'https://github.com/StipendFinance/Stipend'
 
 export function XIcon({ size = 15 }: { size?: number }) {
   return (

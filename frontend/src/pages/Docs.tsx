@@ -37,7 +37,7 @@ export default function Docs() {
       <h3>Links</h3>
       <ul className="addrs">
         <li>X <a href={X_URL} target="_blank" rel="noopener noreferrer" className="inline-x"><XIcon size={13} /> {X_HANDLE}</a></li>
-        <li>GitHub <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="inline-x"><GitHubIcon size={14} /> StipendFinance/stipend</a></li>
+        <li>GitHub <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="inline-x"><GitHubIcon size={14} /> StipendFinance/Stipend</a></li>
       </ul>
     </article>
   )
