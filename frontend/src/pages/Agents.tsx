@@ -54,6 +54,39 @@ export default function Agents() {
         <p className="fine">Tools over MCP: ask (any model, or auto), balance, models. Failed or empty replies are refunded automatically.</p>
       </section>
 
+      <section className="card" data-r>
+        <div className="card-h">
+          <h3>Drop-in agent skill &amp; recipes</h3>
+          <div className="row gap-8">
+            <a className="btn ghost sm" href="/skill.md" target="_blank" rel="noreferrer">Open skill.md</a>
+            <a className="btn ghost sm" href="/llms.txt" target="_blank" rel="noreferrer">Open llms.txt</a>
+          </div>
+        </div>
+        <p className="hint">Point Claude Code, Codex, OpenClaw, Cursor, or any agent at https://stipend.finance/skill.md so it discovers all OpenAI, Anthropic, Image, Search, Audio, MCP, and x402 burn endpoints in one fetch.</p>
+        <div className="grid-2 mt-12">
+          <div className="plan-box">
+            <b>Coding Agent (Claude Code)</b>
+            <p className="muted tiny mt-4">Native /api/v1/messages + 5m spend circuit breaker + prompt caching.</p>
+            <div className="tiny ok mt-6">~$0.02 to $0.08 per feature task · 0% at 500k $STIPEND</div>
+          </div>
+          <div className="plan-box">
+            <b>Crypto Research Watcher</b>
+            <p className="muted tiny mt-4">POST /api/v1/search + MCP web_search + hourly citation briefs.</p>
+            <div className="tiny ok mt-6">~$0.004 per research run · live citations</div>
+          </div>
+          <div className="plan-box">
+            <b>Autonomous x402 Worker</b>
+            <p className="muted tiny mt-4">Catches HTTP 402, burns $STIPEND via BurnCredit (+10% bonus), retries inline.</p>
+            <div className="tiny ok mt-6">Zero human top-ups · 1-block Elysium refill</div>
+          </div>
+          <div className="plan-box">
+            <b>Voice &amp; Visual Pipeline</b>
+            <p className="muted tiny mt-4">STT /api/v1/audio/transcriptions + Image /api/v1/images/generations on one key.</p>
+            <div className="tiny ok mt-6">~$0.04 per rendered visual · single balance</div>
+          </div>
+        </div>
+      </section>
+
       <div className="two">
         <section className="card" data-r>
           <h3>Keys at work</h3>

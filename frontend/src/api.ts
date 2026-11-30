@@ -144,6 +144,7 @@ export type StreamUsage = {
   cost_usd?: number; saved_usd?: number; routed_model?: string; escrow_checked?: boolean
   prompt_tokens?: number; completion_tokens?: number; markup_bps?: number
   cached_tokens?: number; cache_saved_usd?: number; cache_hit?: boolean; free_stipend?: boolean
+  zdr_verified?: boolean; web_search?: boolean; latency_ms?: number
 }
 
 /** read an SSE chat stream from our API; calls onText for each delta, returns the final usage */

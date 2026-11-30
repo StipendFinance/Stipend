@@ -5,6 +5,14 @@
 			flush_interval -1
 		}
 	}
+	handle /skill.md {
+		rewrite * /api/skill.md
+		reverse_proxy api:8000
+	}
+	handle /llms.txt {
+		rewrite * /api/llms.txt
+		reverse_proxy api:8000
+	}
 	handle {
 		root * /srv
 		@assets path /assets/* /fonts/*

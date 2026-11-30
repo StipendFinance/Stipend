@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from web3 import Web3
 
-from . import db, jobs, pro
+from . import db, jobs, pro, wave2
 from .chain import (burn_credit, credit_pool, ely, floor_contract, hype_usd, keeper, oracle, send,
                     send_data, source_rate, stake_vault, vault)
 from .config import (BURN_BONUS_BPS, BURN_CREDIT, CREDIT_POOL, FLOOR, STAKE_VAULT, START_BLOCK,
@@ -289,6 +289,7 @@ def main():
                 last_price = time.time()
             anchor_hour()
             jobs.tick()
+            wave2.tick()
         except Exception:
             log.exception("loop error")
         time.sleep(20)

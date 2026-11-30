@@ -21,6 +21,11 @@ const Credit = lazy(() => import('./pages/Credit'))
 const Teams = lazy(() => import('./pages/Teams'))
 const Keepers = lazy(() => import('./pages/Keepers'))
 const Verify = lazy(() => import('./pages/Verify'))
+const Models = lazy(() => import('./pages/Models'))
+const Flow = lazy(() => import('./pages/Flow'))
+const Studio = lazy(() => import('./pages/Studio'))
+const Updates = lazy(() => import('./pages/Updates'))
+const CopilotDrawer = lazy(() => import('./components/CopilotDrawer'))
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
@@ -121,13 +126,13 @@ function Nav({ dark, setDark, app }: { dark: boolean; setDark: (v: boolean) => v
       <Logo />
       <nav className="links">
         <NavLink to="/app">Vault</NavLink>
+        <NavLink to="/models">Models</NavLink>
         <NavLink to="/chat">Chat</NavLink>
+        <NavLink to="/studio">Studio</NavLink>
         <NavLink to="/keys">API</NavLink>
-        <NavLink to="/credit">Credit</NavLink>
-        <NavLink to="/teams">Teams</NavLink>
-        <NavLink to="/ledger">Ledger</NavLink>
+        <NavLink to="/flow">Flow</NavLink>
         {drops.live(0) && <NavLink to="/token" className="nav-token">{drops.ticker}</NavLink>}
-        <NavLink to="/docs">Docs</NavLink>
+        <NavLink to="/updates">Updates</NavLink>
       </nav>
       <div className="right">
         <a
@@ -172,6 +177,7 @@ function AppShell({ dark, setDark, children }: { dark: boolean; setDark: (v: boo
       <main className="page">
         <Suspense fallback={null}>{children}</Suspense>
       </main>
+      <Suspense fallback={null}><CopilotDrawer /></Suspense>
     </SessionProvider>
   )
   return (
@@ -210,6 +216,12 @@ export default function App() {
         <Route path="/teams" element={shell(<Teams />)} />
         <Route path="/keepers" element={shell(<Keepers />)} />
         <Route path="/verify" element={shell(<Verify />)} />
+        <Route path="/models" element={shell(<Models />)} />
+        <Route path="/flow" element={shell(<Flow />)} />
+        <Route path="/tape" element={shell(<Flow />)} />
+        <Route path="/studio" element={shell(<Studio />)} />
+        <Route path="/updates" element={shell(<Updates />)} />
+        <Route path="/status" element={shell(<Updates />)} />
         <Route path="*" element={notFound} />
       </Routes>
     </>

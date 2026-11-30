@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from web3 import Web3
 
-from . import db, drops, flags, gateway, pro
+from . import db, drops, flags, gateway, pro, wave2
 from .chain import credit_pool, ely, floor_contract, hype_usd, khype, mandate_registry, oracle, vault
 from .config import (BURN_BONUS_BPS, BURN_CREDIT, CHAIN_ID, CREDIT_POOL, EXPLORER, FLOOR, KHYPE,
                      MANDATE_REGISTRY, MARKUP_BPS, ORACLE, PRACTICE_DAILY_MICRO, PRACTICE_MODEL,
@@ -21,6 +21,7 @@ from .config import (BURN_BONUS_BPS, BURN_CREDIT, CHAIN_ID, CREDIT_POOL, EXPLORE
 app = FastAPI(docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.include_router(drops.router)
 app.include_router(pro.router)
+app.include_router(wave2.router)
 COOKIE = "stp_session"
 
 
@@ -375,7 +376,7 @@ def keys(addr: str = Depends(need_user)):
     rows = db.all_("""select k.id, k.name, k.prefix, k.per_call_cap_micro, k.daily_cap_micro,
         k.monthly_cap_micro, k.allowed_models, k.successor_addr, k.expires_at, k.mandate_tx,
         k.key_hash, k.paused, k.auto_paused_reason, k.routing_policy, k.fallback_models,
-        k.cache_ttl_sec, k.max_rpm, k.max_5m_micro, k.webhook_url, k.team_id, k.created, k.last_used,
+        k.cache_ttl_sec, k.max_rpm, k.max_5m_micro, k.webhook_url, k.team_id, k.zdr_only, k.created, k.last_used,
         coalesce((select sum(cost_micro) from usage u where u.key_id=k.id and u.at>now()-interval '1 day'),0) spent24,
         coalesce((select sum(cost_micro) from usage u where u.key_id=k.id and u.at>now()-interval '30 days'),0) spent30,
         coalesce((select sum(cache_saved_micro) from usage u where u.key_id=k.id and u.at>now()-interval '30 days'),0) cache_saved30,
@@ -398,6 +399,7 @@ def keys(addr: str = Depends(need_user)):
         "max5mUsd": r["max_5m_micro"] / 1e6 if r["max_5m_micro"] is not None else None,
         "webhookUrl": r["webhook_url"],
         "teamId": r["team_id"],
+        "zdrOnly": bool(r.get("zdr_only")),
         "autoPausedReason": r["auto_paused_reason"],
         "paused": r["paused"], "created": r["created"].isoformat(),
         "lastUsed": r["last_used"].isoformat() if r["last_used"] else None,
@@ -436,11 +438,11 @@ def key_new(body: dict, addr: str = Depends(need_user)):
     row = db.one(
         """insert into api_keys(addr,name,prefix,hash,per_call_cap_micro,daily_cap_micro,monthly_cap_micro,
            allowed_models,successor_addr,expires_at,key_hash,routing_policy,fallback_models,
-           cache_ttl_sec,max_rpm,max_5m_micro,webhook_url)
-           values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+           cache_ttl_sec,max_rpm,max_5m_micro,webhook_url,zdr_only)
+           values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
         addr, name, tok[:14], hashlib.sha256(tok.encode()).hexdigest(),
         per_call, daily, monthly, json.dumps(allow), succ.lower() if succ else None, exp, kh,
-        policy, json.dumps(fallbacks[:6]), cache_ttl, max_rpm, max_5m, webhook,
+        policy, json.dumps(fallbacks[:6]), cache_ttl, max_rpm, max_5m, webhook, bool(body.get("zdrOnly")),
     )
     return {"id": row["id"], "key": tok, "keyHash": kh}
 
@@ -475,6 +477,8 @@ def key_edit(kid: int, body: dict, addr: str = Depends(need_user)):
         db.one("update api_keys set max_5m_micro=%s where id=%s returning id", _micro_or_none(body["max5mUsd"]), kid)
     if "webhookUrl" in body:
         db.one("update api_keys set webhook_url=%s where id=%s returning id", (body["webhookUrl"] or "").strip()[:300] or None, kid)
+    if "zdrOnly" in body:
+        db.one("update api_keys set zdr_only=%s where id=%s returning id", bool(body["zdrOnly"]), kid)
     return {"ok": True}
 
 
@@ -521,6 +525,7 @@ def completions(body: dict, req: Request):
         "X-Stipend-Saved-Usd": f"{float(u.get('saved_usd') or 0):.6f}",
         "X-Stipend-Markup-Bps": str(u.get("markup_bps", MARKUP_BPS)),
         "X-Stipend-Cache-Hit": "1" if u.get("cache_hit") else "0",
+        "X-Stipend-Zdr": "verified" if u.get("zdr_verified") else "standard",
     }
     return JSONResponse(res, headers=hdrs)
 
@@ -548,6 +553,9 @@ MCP_TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "models", "description": "Featured models with prices per million tokens.",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "web_search", "description": "Run a live web search with inline citations paid from Stipend credits.",
+     "inputSchema": {"type": "object", "properties": {
+         "query": {"type": "string"}, "url": {"type": "string"}}, "required": ["query"]}},
 ]
 
 
@@ -578,6 +586,11 @@ def mcp(body: dict, req: Request):
                                        "messages": [{"role": "user", "content": args["prompt"]}],
                                        "max_tokens": args.get("max_tokens") or 2048}, addr, key_id=kid, source="mcp",
                                       ip=ip_of(req))
+                text = data["choices"][0]["message"].get("content") or ""
+            elif name == "web_search":
+                _, data = gateway.run({"model": "auto", "web_search": True,
+                                       "messages": [{"role": "user", "content": args["query"]}],
+                                       "max_tokens": 1500}, addr, key_id=kid, source="mcp", ip=ip_of(req))
                 text = data["choices"][0]["message"].get("content") or ""
             else:
                 return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "unknown tool"}}

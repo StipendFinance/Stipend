@@ -102,7 +102,14 @@ def resolve_model(requested: str | None, messages: list[dict], policy: str = "ba
         chosen = fb[0]
         chain = fb[1:]
     else:
-        text = " ".join(str(m.get("content") or "") for m in messages[-4:])
+        parts = []
+        for m in messages[-4:]:
+            c = m.get("content")
+            if isinstance(c, list):
+                parts.append(" ".join(str(p.get("text") or "") for p in c if isinstance(p, dict)))
+            else:
+                parts.append(str(c or ""))
+        text = " ".join(parts)
         complex_markers = ("```", "solidity", "audit", "prove", "architecture", "refactor", "debug", "theorem")
         is_complex = len(text) > 500 or any(tok in text.lower() for tok in complex_markers) or len(messages) > 8
         chosen = AUTO_FRONTIER_MODEL if is_complex else AUTO_FAST_MODEL
@@ -180,7 +187,8 @@ def _x402_extra(hold: int, bal: int) -> dict:
 
 def open_hold(addr: str | None, key_id, source: str, model_id: str, hold: int, ip: str | None,
               practice_limits: tuple[int, int] | None = None, routed_from: str | None = None,
-              markup_bps: int = MARKUP_BPS, tier_info: dict | None = None) -> tuple[int, bool, str | None, dict]:
+              markup_bps: int = MARKUP_BPS, tier_info: dict | None = None,
+              zdr: bool = False, modality: str = "chat") -> tuple[int, bool, str | None, dict]:
     """Returns (usage_id, free_tier_used, webhook_url, key_cfg)."""
     free_used = False
     webhook_url = None
@@ -278,9 +286,9 @@ def open_hold(addr: str | None, key_id, source: str, model_id: str, hold: int, i
             if s_ip + hold > per_ip or s_all + hold > total:
                 raise GatewayError(429, "The free practice allowance for today is used up. Deposit kHYPE or hold 500k $STIPEND for daily free frontier AI.")
         uid = c.execute(
-            """insert into usage(addr,key_id,source,model,cost_micro,ip,routed_from,escrow_status,markup_bps,free_tier_used)
-               values(%s,%s,%s,%s,%s,%s,%s,'held',%s,%s) returning id""",
-            (addr, key_id, source, model_id, hold, ip, routed_from, markup_bps, free_used),
+            """insert into usage(addr,key_id,source,model,cost_micro,ip,routed_from,escrow_status,markup_bps,free_tier_used,zdr_verified,modality)
+               values(%s,%s,%s,%s,%s,%s,%s,'held',%s,%s,%s,%s) returning id""",
+            (addr, key_id, source, model_id, hold, ip, routed_from, markup_bps, free_used, zdr, modality),
         ).fetchone()["id"]
         if addr and not free_used:
             c.execute(
@@ -294,15 +302,16 @@ def open_hold(addr: str | None, key_id, source: str, model_id: str, hold: int, i
 
 def settle(uid: int, addr: str | None, model_id: str, cost: int, tin: int, tout: int,
            routed_from: str | None = None, escrow_status: str = "settled", bps: int = MARKUP_BPS,
-           cached_tokens: int = 0, cache_saved_micro: int = 0, free_used: bool = False) -> int:
+           cached_tokens: int = 0, cache_saved_micro: int = 0, free_used: bool = False,
+           latency_ms: int | None = None) -> int:
     direct = _frontier_reference_cost(tin, tout, bps) if (routed_from == "auto" and escrow_status == "settled" and (tin or tout)) else cost
     saved = max(0, direct - cost) if escrow_status == "settled" else 0
     with db.tx() as c:
         c.execute(
             """update usage set model=%s, cost_micro=%s, tokens_in=%s, tokens_out=%s,
                direct_cost_micro=%s, saved_micro=%s, escrow_status=%s,
-               cached_tokens=%s, cache_saved_micro=%s where id=%s""",
-            (model_id, cost, tin, tout, direct, saved, escrow_status, cached_tokens, cache_saved_micro, uid),
+               cached_tokens=%s, cache_saved_micro=%s, latency_ms=%s where id=%s""",
+            (model_id, cost, tin, tout, direct, saved, escrow_status, cached_tokens, cache_saved_micro, latency_ms, uid),
         )
         if addr and not free_used:
             c.execute(
@@ -316,13 +325,13 @@ def settle(uid: int, addr: str | None, model_id: str, cost: int, tin: int, tout:
     return saved
 
 
-def _key_routing(key_id) -> tuple[str, list[str], int]:
+def _key_routing(key_id) -> tuple[str, list[str], int, bool]:
     if key_id is None:
-        return "balanced", [], 0
-    r = db.one("select routing_policy, fallback_models, cache_ttl_sec from api_keys where id=%s", key_id)
+        return "balanced", [], 0, False
+    r = db.one("select routing_policy, fallback_models, cache_ttl_sec, zdr_only from api_keys where id=%s", key_id)
     if not r:
-        return "balanced", [], 0
-    return (r["routing_policy"] or "balanced"), (r["fallback_models"] or []), int(r["cache_ttl_sec"] or 0)
+        return "balanced", [], 0, False
+    return (r["routing_policy"] or "balanced"), (r["fallback_models"] or []), int(r["cache_ttl_sec"] or 0), bool(r.get("zdr_only"))
 
 
 def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, practice_limits=None,
@@ -339,7 +348,10 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
         pro.settle_burn_proof(payment_proof, addr)
 
     tier_info = flags.tier_of(addr) if addr else None
-    policy, fallbacks, cache_ttl = _key_routing(key_id)
+    policy, fallbacks, cache_ttl, key_zdr = _key_routing(key_id)
+    zdr = bool(body.get("zdr") or key_zdr)
+    web_search = bool(body.get("web_search"))
+    modality = "search" if web_search else "chat"
     if body.get("routing_policy") in ("economy", "balanced", "frontier", "custom"):
         policy = body["routing_policy"]
     if policy == "custom" and not (tier_info and tier_info.get("customRouting")):
@@ -358,9 +370,9 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
     stream = bool(body.get("stream"))
     bps = flags.markup_for(addr)
 
-    # Exact-response cache check for non-streaming keyed requests with cache_ttl > 0
+    # Exact-response cache check for non-streaming keyed requests with cache_ttl > 0 (never cache ZDR or web search)
     ckey = None
-    if addr and not stream and cache_ttl > 0:
+    if addr and not stream and cache_ttl > 0 and not zdr and not web_search:
         ckey = _cache_digest(addr, mid, body)
         hit = db.one("select response from response_cache where cache_key=%s and expires>now()", ckey)
         if hit:
@@ -369,8 +381,8 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
             prev_cost = int(round(float(u.get("cost_usd") or 0) * 1e6))
             db.one(
                 """insert into usage(addr,key_id,source,model,tokens_in,tokens_out,cost_micro,
-                   direct_cost_micro,saved_micro,cache_saved_micro,cache_hit,ip,routed_from,escrow_status,markup_bps)
-                   values(%s,%s,%s,%s,%s,%s,0,%s,0,%s,true,%s,%s,'settled',%s) returning id""",
+                   direct_cost_micro,saved_micro,cache_saved_micro,cache_hit,ip,routed_from,escrow_status,markup_bps,latency_ms)
+                   values(%s,%s,%s,%s,%s,%s,0,%s,0,%s,true,%s,%s,'settled',%s,4) returning id""",
                 addr, key_id, source, mid, int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0),
                 prev_cost, prev_cost, ip, routed_from, bps,
             )
@@ -385,15 +397,21 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
     uid, free_used, _wh, _kcfg = open_hold(
         addr, key_id, source, mid, hold, ip, practice_limits,
         routed_from=routed_from, markup_bps=bps, tier_info=tier_info,
+        zdr=zdr, modality=modality,
     )
     allowed = {"messages", "temperature", "top_p", "stop", "tools", "tool_choice", "response_format",
                "seed", "presence_penalty", "frequency_penalty", "reasoning"}
     up = {k: v for k, v in body.items() if k in allowed}
     up.update(model=mid, max_tokens=mt, stream=stream, usage={"include": True})
+    if zdr:
+        up["provider"] = {"zdr": True, "data_collection": "deny"}
+    if web_search:
+        up["plugins"] = [{"id": "web", "max_results": 5}]
     headers = {"Authorization": f"Bearer {OPENROUTER_KEY}", "HTTP-Referer": "https://stipend.finance",
                "X-Title": "Stipend"}
 
     candidates = [mid] + [m for m in chain[:3] if m in models()]
+    t0 = time.time()
 
     if not stream:
         last_err = (502, "Upstream model provider failed; escrow refunded.")
@@ -421,9 +439,10 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
             tin, tout = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
             raw_cost, cached_toks, cache_saved = _cost_and_cache(try_model, u, bps)
             cost = min(raw_cost, hold)
+            elapsed_ms = int((time.time() - t0) * 1000)
             saved = settle(uid, addr, try_mid, cost, tin, tout, routed_from=routed_from,
                            escrow_status="settled", bps=bps, cached_tokens=cached_toks,
-                           cache_saved_micro=cache_saved, free_used=free_used)
+                           cache_saved_micro=cache_saved, free_used=free_used, latency_ms=elapsed_ms)
             data["usage"] = {k: u.get(k) for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
             data["usage"].update(
                 cost_usd=0.0 if free_used else cost / 1e6,
@@ -435,6 +454,9 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
                 escrow_checked=True,
                 markup_bps=bps,
                 free_stipend=free_used,
+                zdr_verified=zdr,
+                web_search=web_search,
+                latency_ms=elapsed_ms,
             )
             if ckey and cache_ttl > 0:
                 exp = datetime.now(timezone.utc) + timedelta(seconds=min(cache_ttl, 86400))
@@ -501,22 +523,29 @@ def run(body: dict, addr: str | None, key_id=None, source="chat", ip=None, pract
                                 escrow_checked=True,
                                 markup_bps=bps,
                                 free_stipend=free_used,
+                                zdr_verified=zdr,
+                                web_search=web_search,
+                                latency_ms=int((time.time() - t0) * 1000),
                             )
                         yield f"data: {json.dumps(j)}\n\n"
                     break
             yield "data: [DONE]\n\n"
         finally:
+            elapsed_ms = int((time.time() - t0) * 1000)
             if ok and out_chars > 0:
                 raw_cost, cached_toks, cache_saved = _cost_and_cache(used_model, usage, bps)
                 settle(uid, addr, used_mid, min(raw_cost, hold),
                        int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0),
                        routed_from=routed_from, escrow_status="settled", bps=bps,
-                       cached_tokens=cached_toks, cache_saved_micro=cache_saved, free_used=free_used)
+                       cached_tokens=cached_toks, cache_saved_micro=cache_saved, free_used=free_used,
+                       latency_ms=elapsed_ms)
             elif out_chars == 0:
-                settle(uid, addr, used_mid, 0, 0, 0, routed_from=routed_from, escrow_status="refunded", free_used=free_used)
+                settle(uid, addr, used_mid, 0, 0, 0, routed_from=routed_from, escrow_status="refunded",
+                       free_used=free_used, latency_ms=elapsed_ms)
             else:
                 est = _micro(used_model["in"] * tin_est + used_model["out"] * (out_chars // 3 + 1), bps)
                 settle(uid, addr, used_mid, min(est, hold), tin_est, out_chars // 3,
-                       routed_from=routed_from, escrow_status="settled", bps=bps, free_used=free_used)
+                       routed_from=routed_from, escrow_status="settled", bps=bps,
+                       free_used=free_used, latency_ms=elapsed_ms)
 
     return True, gen()

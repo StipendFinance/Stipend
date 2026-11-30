@@ -8,6 +8,7 @@ import * as P from '../practice'
 import { useSession } from '../session'
 import { useWallet } from '../wallet-ctx'
 import { useReveal } from '../motion'
+import { AutoPilotCard, BillImporterCard } from '../components/VaultWave2Panels'
 
 type Tab = 'deposit' | 'advance' | 'withdraw'
 const n = (s?: string) => (s ? Number(BigInt(s)) / 1e18 : 0)
@@ -377,6 +378,11 @@ export default function AppPage() {
         <div className="card-h"><h3>Last 30 days</h3><span className="legend"><i className="e" />earned <i className="s" />spent</span></div>
         <Bars daily={live ? s.me?.daily || [] : []} />
       </section>
+
+      <div className="two">
+        <AutoPilotCard live={live} />
+        <BillImporterCard />
+      </div>
 
       <section className="card activity" data-r>
         <div className="card-h"><h3>Activity</h3>{live && <Link to="/ledger">Public ledger</Link>}</div>

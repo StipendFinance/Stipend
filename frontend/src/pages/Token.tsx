@@ -6,6 +6,7 @@ import { useDrops } from '../drops'
 import { useReveal } from '../motion'
 import { useSession } from '../session'
 import { useWallet } from '../wallet-ctx'
+import { RebatePotCard } from '../components/RebatePotCard'
 
 type Msg = { ok: boolean; t: string; tx?: string } | null
 const hype = (s?: string) => (s ? Number(BigInt(s)) / 1e18 : 0)
@@ -354,6 +355,8 @@ export default function Token() {
           </section>
         )}
       </div>
+
+      <RebatePotCard />
 
       <section className="card" data-r>
         <h3>Floor &amp; Burn activity</h3>

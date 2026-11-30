@@ -112,6 +112,82 @@ create table if not exists credit_requests (
 create table if not exists floor_snapshots (
   hour timestamptz primary key, reserve_hype numeric not null, circulating numeric not null,
   backing_per_m numeric not null, total_burned numeric not null, spot_usd numeric, hype_usd numeric);
+
+-- Wave 2 (Updates 16-30): models market index, movers, background alerts, ZDR, studio, autopilot, rebate pot
+alter table api_keys add column if not exists zdr_only boolean not null default false;
+alter table usage add column if not exists zdr_verified boolean not null default false;
+alter table usage add column if not exists modality text not null default 'chat';
+alter table usage add column if not exists latency_ms int;
+
+create table if not exists model_snapshots (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  model_id text not null,
+  name text not null,
+  lab text not null,
+  context_len int not null default 0,
+  prompt_per_m numeric not null,
+  completion_per_m numeric not null,
+  modality text not null default 'text',
+  latency_ms int,
+  zdr_supported boolean not null default false);
+create index if not exists model_snapshots_mid_at on model_snapshots(model_id, at desc);
+create index if not exists model_snapshots_at on model_snapshots(at desc);
+
+create table if not exists alert_rules (
+  id bigserial primary key,
+  owner_key text not null,
+  addr text,
+  kind text not null,
+  target text not null,
+  op text not null default 'lte',
+  threshold numeric not null,
+  webhook_url text,
+  active boolean not null default true,
+  last_fired timestamptz,
+  created timestamptz not null default now());
+create index if not exists alert_rules_owner on alert_rules(owner_key, active);
+
+create table if not exists alert_inbox (
+  id bigserial primary key,
+  owner_key text not null,
+  rule_id bigint,
+  title text not null,
+  detail text not null,
+  metric_val numeric,
+  read boolean not null default false,
+  at timestamptz not null default now());
+create index if not exists alert_inbox_owner on alert_inbox(owner_key, at desc);
+
+create table if not exists autopilot_rules (
+  addr text primary key,
+  auto_credit_stake boolean not null default false,
+  auto_credit_min_usd numeric not null default 1.0,
+  auto_sweep_surplus boolean not null default false,
+  surplus_cap_usd numeric not null default 25.0,
+  low_balance_usd numeric not null default 2.0,
+  low_balance_webhook text,
+  last_alert timestamptz,
+  updated timestamptz not null default now());
+
+create table if not exists rebate_epochs (
+  week_start date primary key,
+  pot_usd_micro bigint not null default 0,
+  non_holder_margin_micro bigint not null default 0,
+  distributed boolean not null default false,
+  distributed_at timestamptz,
+  meta jsonb not null default '{}'::jsonb);
+
+create table if not exists studio_renders (
+  id bigserial primary key,
+  addr text not null,
+  model text not null,
+  prompt text not null,
+  aspect text not null default '1:1',
+  image_url text not null,
+  cost_micro bigint not null default 0,
+  at timestamptz not null default now());
+create index if not exists studio_renders_addr on studio_renders(addr, at desc);
 """
 
 

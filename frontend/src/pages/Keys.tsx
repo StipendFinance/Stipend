@@ -82,6 +82,16 @@ curl ${base}/chat/completions \\
   -H "anthropic-version: 2023-06-01" \\
   -H "Content-Type: application/json" \\
   -d '{"model":"claude-sonnet-4-5","max_tokens":512,"messages":[{"role":"user","content":"gm"}]}'`,
+    search: `# Live Web Search + citations (or add "zdr": true for Zero-Data-Retention privacy)
+curl ${origin}/api/v1/search \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"query":"Latest Elysium kHYPE staking rate and updates"}'`,
+    voice: `# Voice STT & TTS on the exact same Stipend balance
+curl ${origin}/api/v1/audio/speech \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"input":"Stipend pays your AI bills from staked HYPE.","voice":"alloy"}' --output out.wav`,
   }
   const [tab, setTab] = useState<keyof typeof snippets>('claudeCode')
 
