@@ -90,7 +90,7 @@ function Nav({ dark, setDark, app }: { dark: boolean; setDark: (v: boolean) => v
           aria-label={`Stipend on X (${X_HANDLE})`}
           title={X_HANDLE}
         >
-          <XIcon size={15} />
+          <XIcon size={16} />
         </a>
         <a
           href={GITHUB_URL}
@@ -100,7 +100,7 @@ function Nav({ dark, setDark, app }: { dark: boolean; setDark: (v: boolean) => v
           aria-label="Stipend on GitHub"
           title="GitHub"
         >
-          <GitHubIcon size={17} />
+          <GitHubIcon size={18} />
         </a>
         <ThemeBtn dark={dark} set={setDark} />
         {app ? <WalletBtn /> : <Link to="/app" className="btn sm">Open the app</Link>}

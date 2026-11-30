@@ -42,10 +42,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .links a.active { opacity: 1; background: #fff; color: #0c1435; }
 .nav.solid .links a.active { background: var(--accent); color: var(--accent-ink); }
 .right { display: flex; align-items: center; gap: 8px; }
-.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .42); background: rgba(14, 34, 130, .36); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: inherit; text-decoration: none; transition: transform .25s var(--ease), background .2s, border-color .2s; }
-.nav.solid .icon-btn { border-color: var(--line); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-.icon-btn:hover { transform: translateY(-1px); background: rgba(14, 34, 130, .52); }
-.nav.solid .icon-btn:hover { background: var(--accent-soft); }
+.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .95); background: #fff; color: #0c1435; text-decoration: none; box-shadow: 0 8px 24px -10px rgba(0, 0, 40, .5); transition: transform .25s var(--ease), background .2s, border-color .2s, box-shadow .25s var(--ease); }
+.nav.solid .icon-btn { border-color: var(--line); background: var(--card-solid); color: var(--ink); box-shadow: none; }
+.icon-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -10px rgba(0, 0, 40, .55); }
+.nav.solid .icon-btn:hover { background: var(--accent-soft); box-shadow: none; }
 .icon-btn:focus-visible, .foot a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .burger { display: none; }
 .burger span { display: block; width: 14px; height: 1.6px; background: currentColor; margin: 2px 0; }
